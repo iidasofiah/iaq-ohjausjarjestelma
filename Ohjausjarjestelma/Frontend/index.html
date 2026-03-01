@@ -1,0 +1,1022 @@
+<!doctype html>
+<html lang="fi">
+<head>
+  <meta charset="utf-8" />
+  <title>Ohjausjärjestelmä</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    :root{
+      --bg:#0b1220;
+      --panel:#0f1a30;
+      --card:#0f223d;
+      --muted:#9fb0c7;
+      --text:#e7eefc;
+      --line:#1c3358;
+      --good:#22c55e;
+      --warn:#f59e0b;
+      --bad:#ef4444;
+      --accent:#60a5fa;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial;
+      background: radial-gradient(1200px 800px at 20% 0%, #12284a 0%, var(--bg) 55%);
+      color:var(--text);
+    }
+    header{
+      position:sticky; top:0;
+      backdrop-filter: blur(8px);
+      background: rgba(11,18,32,.75);
+      border-bottom:1px solid rgba(255,255,255,.06);
+      z-index:10;
+    }
+
+    /* Kun login on auki -> EI näytetä mitään taustaa */
+    body.locked header,
+    body.locked #app,
+    body.locked footer{
+      display:none !important;
+    }
+
+    .bar{
+      max-width:1100px;
+      margin:0 auto;
+      padding:14px 16px;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+    }
+    .brand{display:flex; align-items:center; gap:10px; font-weight:800;}
+    .dot{width:10px; height:10px; border-radius:50%; background:var(--good); box-shadow:0 0 14px rgba(34,197,94,.55);}
+    .meta{color:var(--muted); font-size:.9rem; display:flex; gap:14px; flex-wrap:wrap; justify-content:flex-end; align-items:center}
+    .chip{padding:6px 10px; border-radius:999px; border:1px solid rgba(255,255,255,.12); background:rgba(255,255,255,.06)}
+    .wrap{max-width:1100px; margin:0 auto; padding:18px 16px 28px;}
+
+    .tabs{display:flex; gap:10px; flex-wrap:wrap; margin:10px 0 14px;}
+    .tab{
+      border:1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.06);
+      color: var(--text);
+      padding:8px 12px;
+      border-radius:999px;
+      cursor:pointer;
+      font-weight:900;
+      user-select:none;
+    }
+    .tab.active{ background: rgba(96,165,250,.18); border-color: rgba(96,165,250,.35); }
+
+    .alerts{display:grid; gap:10px; margin-bottom:14px;}
+    .alert{border:1px solid rgba(255,255,255,.08); background: rgba(15,26,48,.7); border-left:6px solid var(--warn); padding:12px; border-radius:14px;}
+    .alert.bad{ border-left-color: var(--bad); }
+    .alert .t{ font-weight:800; margin-bottom:2px; }
+    .alert .d{ color:var(--muted); font-size:.92rem; }
+
+    .grid{display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:12px; margin-bottom:12px;}
+    .card{
+      border:1px solid rgba(255,255,255,.08);
+      background: linear-gradient(180deg, rgba(15,34,61,.9) 0%, rgba(15,26,48,.75) 100%);
+      border-radius:18px; padding:14px;
+      box-shadow: 0 10px 30px rgba(0,0,0,.25);
+    }
+    .k{display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:8px;}
+    .label{color:var(--muted); font-size:.9rem;}
+    .pill{font-size:.8rem; padding:4px 10px; border-radius:999px; border:1px solid rgba(255,255,255,.12); color:var(--muted);}
+    .value{font-size:2rem; font-weight:900; letter-spacing:-.02em;}
+    .sub{color:var(--muted); margin-top:4px; font-size:.9rem;}
+    .state{display:flex; align-items:center; gap:8px; font-weight:900; font-size:1.25rem;}
+    .badge{width:10px; height:10px; border-radius:50%; background: var(--bad); box-shadow: 0 0 14px rgba(239,68,68,.45);}
+    .on .badge{ background: var(--good); box-shadow: 0 0 14px rgba(34,197,94,.45); }
+
+    .chart{padding:16px;}
+    .row{display:flex; gap:10px; flex-wrap:wrap; margin-top:10px;}
+    button{
+      border:1px solid rgba(255,255,255,.14);
+      background: rgba(96,165,250,.12);
+      color: var(--text);
+      padding:10px 12px;
+      border-radius:12px;
+      cursor:pointer;
+      font-weight:800;
+    }
+    button:hover{ background: rgba(96,165,250,.18); }
+    button:disabled{opacity:.45; cursor:not-allowed}
+    .ghost{ background: rgba(255,255,255,.06); }
+    .hidden{display:none !important;}
+    footer{color:rgba(231,238,252,.55); text-align:center; padding:18px 0 26px; font-size:.85rem;}
+
+    /* Login modal */
+    .modalWrap{
+      position:fixed; inset:0;
+      background: rgba(0,0,0,.88);
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:18px;
+      z-index:9999;
+    }
+    .modal{
+      width:min(520px, 100%);
+      background: rgba(15,26,48,.95);
+      border:1px solid rgba(255,255,255,.10);
+      border-radius:18px;
+      padding:18px;
+      box-shadow: 0 20px 60px rgba(0,0,0,.55);
+    }
+    .modal h2{margin:0 0 6px; font-size:1.25rem}
+    .modal p{margin:0 0 12px; color:var(--muted); font-size:.92rem}
+    .field{display:grid; gap:6px; margin:10px 0}
+    input{
+      width:100%;
+      padding:10px 12px;
+      border-radius:12px;
+      border:1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.06);
+      color:var(--text);
+      outline:none;
+    }
+    .err{color:#fecaca; font-weight:700; font-size:.9rem; margin-top:8px}
+    .okMsg{color:#bbf7d0; font-weight:800; margin-top:8px}
+
+    .pwRow{display:grid; grid-template-columns: 1fr auto; gap:10px; align-items:center;}
+    .eyeBtn{
+      width:44px; height:42px;
+      border-radius:12px;
+      border:1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.06);
+      display:grid; place-items:center;
+      cursor:pointer;
+      user-select:none;
+    }
+    .eyeBtn:hover{ background: rgba(255,255,255,.10); }
+    .eyeIcon{ width:18px; height:18px; opacity:.9 }
+
+    /* Historia avg-kortit: vaakasuoraan */
+    #avgGrid{
+      display:grid;
+      grid-template-columns: repeat(3, minmax(220px, 1fr));
+      gap:12px;
+      margin-top:12px;
+      align-items:stretch;
+    }
+    @media (max-width: 900px){
+      #avgGrid{ grid-template-columns: 1fr; }
+    }
+    #avgGrid .value{ font-size:1.8rem; }
+    #avgGrid .card{ padding:12px; background: rgba(255,255,255,.03); }
+  </style>
+</head>
+
+<body>
+<header>
+  <div class="bar">
+    <div class="brand">
+      <div class="dot" id="liveDot"></div>
+      <div>Ohjausjärjestelmä</div>
+    </div>
+    <div class="meta">
+      <div class="chip">Käyttäjä: <span id="who">-</span></div>
+      <div class="chip">Rooli: <span id="role">-</span></div>
+      <div>Viimeisin: <span id="ts">--</span></div>
+      <button class="ghost" id="logoutBtn" onclick="logout()">Logout</button>
+    </div>
+  </div>
+</header>
+
+<div class="wrap" id="app">
+  <div class="tabs">
+    <div class="tab active" id="tabLive" onclick="setView('live')">Live</div>
+    <div class="tab" id="tabHist" onclick="setView('hist')">Historia</div>
+  </div>
+
+  <div class="alerts" id="alerts"></div>
+
+  <!-- LIVE: mittarit -->
+  <div class="grid" id="liveGrid">
+    <div class="card">
+      <div class="k"><div class="label">Lämpötila</div><div class="pill">°C</div></div>
+      <div class="value" id="temp">--</div>
+      <div class="sub">Tavoite: 20–24 °C</div>
+    </div>
+
+    <div class="card">
+      <div class="k"><div class="label">Kosteus</div><div class="pill">%RH</div></div>
+      <div class="value" id="hum">--</div>
+      <div class="sub">Suositus: 30–60 %</div>
+    </div>
+
+    <div class="card">
+      <div class="k"><div class="label">CO₂</div><div class="pill">ppm</div></div>
+      <div class="value" id="co2">--</div>
+      <div class="sub" id="co2q">--</div>
+    </div>
+
+    <div class="card">
+      <div class="k"><div class="label">Ilmanvaihto</div><div class="pill">Output</div></div>
+      <div class="state" id="ventState"><span class="badge"></span><span id="ventText">--</span></div>
+      <div class="sub">CO₂ & kosteus ohjaa</div>
+    </div>
+
+    <div class="card">
+      <div class="k"><div class="label">Lämmitys</div><div class="pill">Output</div></div>
+      <div class="state" id="heatState"><span class="badge"></span><span id="heatText">--</span></div>
+      <div class="sub">Lämpötila ohjaa</div>
+    </div>
+  </div>
+
+  <!-- LIVE: trendigraafi -->
+  <div class="card chart" id="liveChartCard">
+    <div class="k">
+      <div class="label">Live</div>
+      <div class="pill" id="liveInfo">viimeiset 60 pistettä</div>
+    </div>
+
+    <div class="row" style="margin-top:0">
+      <button class="ghost" id="lAll" onclick="setLiveMetric('all')">Kaikki</button>
+      <button class="ghost" id="lCO2" onclick="setLiveMetric('co2')">CO₂</button>
+      <button class="ghost" id="lTemp" onclick="setLiveMetric('temp')">Lämpötila</button>
+      <button class="ghost" id="lHum" onclick="setLiveMetric('hum')">Kosteus</button>
+    </div>
+
+    <div style="margin-top:10px">
+      <canvas id="liveChart" height="120"></canvas>
+    </div>
+
+    <div class="row">
+      <button id="simBtn" onclick="triggerSim()">Simuloi nyt</button>
+      <button class="ghost" onclick="refresh()">Päivitä</button>
+    </div>
+
+    <div class="sub" id="simNote"></div>
+  </div>
+
+  <!-- HISTORIA -->
+  <div class="card chart hidden" id="histCard">
+    <div class="k">
+      <div class="label">Historia</div>
+      <div class="pill" id="histInfo">valitse päivä tai kuukausi</div>
+    </div>
+
+    <!-- Filtterit graafin yläpuolella -->
+    <div class="row" style="margin-top:0; align-items:center">
+      <div class="pill">Näytä:</div>
+
+      <select id="histMonth" onchange="onPickMonth()"
+        style="max-width:200px; padding:10px 12px; border-radius:12px; border:1px solid rgba(255,255,255,.12);
+               background: rgba(255,255,255,.06); color:var(--text);">
+        <option value="">Valitse kuukausi</option>
+      </select>
+
+      <input id="histDay" type="date" onchange="onPickDay()"
+        style="max-width:200px; padding:10px 12px; border-radius:12px; border:1px solid rgba(255,255,255,.12);
+               background: rgba(255,255,255,.06); color:var(--text);" />
+
+      <button class="ghost" onclick="clearHistoryFilter()">Tyhjennä</button>
+
+      <div class="pill" id="histModePill">Koko historia</div>
+    </div>
+
+    <!-- Keskiarvot -->
+    <div id="avgGrid">
+      <div class="card">
+        <div class="k"><div class="label">Keskiarvo lämpötila</div><div class="pill">°C</div></div>
+        <div class="value" id="avgTemp">--</div>
+        <div class="sub" id="avgRange">--</div>
+      </div>
+
+      <div class="card">
+        <div class="k"><div class="label">Keskiarvo kosteus</div><div class="pill">%RH</div></div>
+        <div class="value" id="avgHum">--</div>
+        <div class="sub">Valitulta ajalta</div>
+      </div>
+
+      <div class="card">
+        <div class="k"><div class="label">Keskiarvo CO₂</div><div class="pill">ppm</div></div>
+        <div class="value" id="avgCO2">--</div>
+        <div class="sub">Valitulta ajalta</div>
+      </div>
+    </div>
+
+    <!-- Historia-metriikka -->
+    <div class="row" style="margin-top:10px">
+      <button class="ghost" id="mAll" onclick="setMetric('all')">Kaikki</button>
+      <button class="ghost" id="mCO2" onclick="setMetric('co2')">CO₂</button>
+      <button class="ghost" id="mTemp" onclick="setMetric('temp')">Lämpötila</button>
+      <button class="ghost" id="mHum" onclick="setMetric('hum')">Kosteus</button>
+    </div>
+
+    <!-- Historia-graafi -->
+    <div style="margin-top:10px">
+      <canvas id="histChart" height="120"></canvas>
+    </div>
+
+    <div class="sub">Vinkki: valitse kuukausi nähdäksesi piikit, ja tarkenna päivään.</div>
+
+    <!-- Admin Users block -->
+    <hr style="border:0;border-top:1px solid rgba(255,255,255,.10); margin:14px 0">
+
+    <div class="card hidden" id="usersCard" style="background: rgba(255,255,255,.03);">
+      <div class="k">
+        <div class="label">Käyttäjät (admin)</div>
+        <div class="pill">hallinta</div>
+      </div>
+
+      <div class="row" style="margin-top:0">
+        <button class="ghost" onclick="loadUsers()">Päivitä lista</button>
+      </div>
+
+      <div class="sub" id="usersMsg"></div>
+
+      <div style="overflow:auto; margin-top:10px">
+        <table style="width:100%; border-collapse:collapse; font-size:.95rem">
+          <thead>
+            <tr style="text-align:left; color:var(--muted)">
+              <th style="padding:8px 6px">ID</th>
+              <th style="padding:8px 6px">Username</th>
+              <th style="padding:8px 6px">Role</th>
+              <th style="padding:8px 6px">Toiminnot</th>
+            </tr>
+          </thead>
+          <tbody id="usersTbody"></tbody>
+        </table>
+      </div>
+
+      <div style="margin-top:12px">
+        <div class="label" style="margin-bottom:6px">Luo uusi käyttäjä</div>
+        <div class="row">
+          <input id="newUser" placeholder="username" style="max-width:220px">
+          <input id="newPass" placeholder="password (>=6)" style="max-width:220px">
+          <select id="newRole"
+            style="max-width:180px; padding:10px 12px; border-radius:12px;
+                   border:1px solid rgba(255,255,255,.12);
+                   background: rgba(255,255,255,.06); color:var(--text);">
+            <option value="viewer">viewer</option>
+            <option value="operator">operator</option>
+            <option value="admin">admin</option>
+          </select>
+          <button onclick="createUser()">Luo</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer>Local dashboard • Backend: Flask • Data: SQLite • Auth: JWT (Cookie + Header)</footer>
+
+<!-- LOGIN MODAL -->
+<div class="modalWrap hidden" id="loginWrap">
+  <div class="modal">
+    <h2>Kirjaudu sisään</h2>
+    <p>Syötä käyttäjätunnus ja salasana.</p>
+
+    <div class="field">
+      <label class="label">Käyttäjätunnus</label>
+      <input id="u" autocomplete="username" />
+    </div>
+
+    <div class="field">
+      <label class="label">Salasana</label>
+      <div class="pwRow">
+        <input id="p" type="password" autocomplete="current-password" />
+        <div class="eyeBtn" id="eyeBtn" title="Näytä/piilota salasana" aria-label="Näytä/piilota salasana">
+          <svg class="eyeIcon" viewBox="0 0 24 24" fill="none">
+            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" stroke="currentColor" stroke-width="2"/>
+            <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" stroke="currentColor" stroke-width="2"/>
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <button id="loginBtn" onclick="doLogin()">Login</button>
+    <div class="err" id="loginErr"></div>
+    <div class="okMsg hidden" id="loginOk">Kirjautuminen OK.</div>
+
+    <p style="margin-top:12px; color:var(--muted)">
+      Ensimmäinen kirjautuminen: <b>admin / admin123</b> (vaihda heti).
+    </p>
+  </div>
+</div>
+
+<script>
+  // ---------------- State ----------------
+  let metric = "all";       // historia-metriikka
+  let liveMetric = "all";   // live-metriikka
+  let view = "live";        // live | hist
+
+  let liveChart = null;     // live chart instance
+  let histChartObj = null;  // history chart instance
+
+  let token = localStorage.getItem("token") || null;
+  let user = JSON.parse(localStorage.getItem("user") || "null");
+
+  let pollTimer = null;
+  let isLoggingIn = false;
+  let isAuthed = false;
+
+  // --------------- Admin helpers ---------------
+  function isAdmin(){ return (user?.role === "admin"); }
+
+  function setUsersUIVisibility(){
+    const c = document.getElementById("usersCard");
+    if (!c) return;
+    c.classList.toggle("hidden", !isAdmin());
+  }
+
+  async function loadUsers(){
+    if (!isAdmin()) return;
+    const msg = document.getElementById("usersMsg");
+    msg.textContent = "";
+
+    const res = await authFetch("/api/users");
+    if (!res.ok){
+      msg.textContent = "Users-listan haku epäonnistui.";
+      return;
+    }
+    const users = await res.json();
+    const tb = document.getElementById("usersTbody");
+    tb.innerHTML = "";
+
+    users.forEach(u=>{
+      const tr = document.createElement("tr");
+      tr.style.borderTop = "1px solid rgba(255,255,255,.08)";
+      tr.innerHTML = `
+        <td style="padding:8px 6px">${u.id}</td>
+        <td style="padding:8px 6px">${u.username}</td>
+        <td style="padding:8px 6px">${u.role}</td>
+        <td style="padding:8px 6px">
+          <button class="ghost" onclick="resetPwPrompt(${u.id}, '${u.username}')">Reset PW</button>
+          <button class="ghost" onclick="deleteUser(${u.id}, '${u.username}')">Poista</button>
+        </td>
+      `;
+      tb.appendChild(tr);
+    });
+
+    msg.textContent = `Käyttäjiä: ${users.length}`;
+  }
+
+  async function createUser(){
+    if (!isAdmin()) return;
+    const username = document.getElementById("newUser").value.trim();
+    const password = document.getElementById("newPass").value;
+    const role = document.getElementById("newRole").value;
+
+    const msg = document.getElementById("usersMsg");
+    msg.textContent = "";
+
+    const res = await authFetch("/api/users", {
+      method:"POST",
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({username, password, role})
+    });
+    const data = await res.json().catch(()=> ({}));
+    if (!res.ok){
+      msg.textContent = "Virhe: " + (data.error || "create_failed");
+      return;
+    }
+    msg.textContent = "Käyttäjä luotu.";
+    document.getElementById("newUser").value = "";
+    document.getElementById("newPass").value = "";
+    await loadUsers();
+  }
+
+  async function resetPwPrompt(id, uname){
+    if (!isAdmin()) return;
+    const np = prompt(`Uusi salasana käyttäjälle ${uname} (>=6):`);
+    if (!np) return;
+
+    const res = await authFetch(`/api/users/${id}/reset-password`, {
+      method:"POST",
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({new_password: np})
+    });
+    const data = await res.json().catch(()=> ({}));
+    document.getElementById("usersMsg").textContent =
+      res.ok ? "Salasana resetoitu." : ("Virhe: " + (data.error || "reset_failed"));
+  }
+
+  async function deleteUser(id, uname){
+    if (!isAdmin()) return;
+    if (!confirm(`Poistetaanko käyttäjä ${uname}?`)) return;
+
+    const res = await authFetch(`/api/users/${id}`, { method:"DELETE" });
+    document.getElementById("usersMsg").textContent =
+      res.ok ? "Käyttäjä poistettu." : "Poisto epäonnistui.";
+    if (res.ok) await loadUsers();
+  }
+
+  // --------------- UI helpers ---------------
+  function setAuthUI(){
+    document.getElementById("who").textContent = user?.username ?? "-";
+    document.getElementById("role").textContent = user?.role ?? "-";
+
+    const isOperator = (user?.role === "operator" || user?.role === "admin");
+    document.getElementById("simBtn").disabled = !isOperator;
+    document.getElementById("simNote").textContent = isOperator
+      ? "Operator/Admin voi simuloida (myöhemmin oikeat ohjaukset)."
+      : "Simulointi vaatii operator/admin roolin.";
+
+    setUsersUIVisibility();
+    if (isAdmin()) loadUsers();
+  }
+
+  function showLogin(show){
+    const lw = document.getElementById("loginWrap");
+    if (!lw) return;
+
+    document.body.classList.toggle("locked", show);
+
+    if (show){
+      lw.classList.remove("hidden");
+      lw.style.display = "flex";
+      stopPolling();
+    } else {
+      lw.classList.add("hidden");
+      lw.style.display = "none";
+    }
+  }
+
+  function setView(v){
+    view = v;
+    document.getElementById("tabLive").classList.toggle("active", v === "live");
+    document.getElementById("tabHist").classList.toggle("active", v === "hist");
+
+    // Live-näkymän osat
+    document.getElementById("liveGrid").classList.toggle("hidden", v !== "live");
+    document.getElementById("liveChartCard").classList.toggle("hidden", v !== "live");
+
+    // Historia-näkymä
+    document.getElementById("histCard").classList.toggle("hidden", v !== "hist");
+
+    // Kun mennään historiaan, ladataan data heti
+    if (v === "hist" && isAuthed) loadHistory();
+  }
+
+  function setMetric(m){
+    metric = m;
+    ["mAll","mCO2","mTemp","mHum"].forEach(id=>{
+      const el = document.getElementById(id);
+      if (el) el.style.background="rgba(255,255,255,.06)";
+    });
+    const map = {all:"mAll", co2:"mCO2", temp:"mTemp", hum:"mHum"};
+    const btn = document.getElementById(map[m]);
+    if (btn) btn.style.background = "rgba(96,165,250,.18)";
+    updateHistChartVisibility();
+  }
+
+  function setLiveMetric(m){
+    liveMetric = m;
+    ["lAll","lCO2","lTemp","lHum"].forEach(id=>{
+      const el = document.getElementById(id);
+      if (el) el.style.background="rgba(255,255,255,.06)";
+    });
+    const map = {all:"lAll", co2:"lCO2", temp:"lTemp", hum:"lHum"};
+    const btn = document.getElementById(map[m]);
+    if (btn) btn.style.background = "rgba(96,165,250,.18)";
+    updateLiveChartVisibility();
+  }
+
+  function startPolling(){
+    stopPolling();
+    pollTimer = setInterval(()=>{ if(!isLoggingIn && isAuthed) refresh(); }, 3000);
+  }
+  function stopPolling(){
+    if (pollTimer) clearInterval(pollTimer);
+    pollTimer = null;
+  }
+
+  // --------------- Fetch helpers ---------------
+  async function authFetch(url, opts = {}){
+    const headers = new Headers(opts.headers || {});
+    if (token) headers.set("Authorization", "Bearer " + token);
+
+    return fetch(url, {
+      ...opts,
+      headers,
+      credentials: "include"
+    });
+  }
+
+  // --------------- Auth ---------------
+  async function doLogin(){
+    const username = document.getElementById("u").value.trim();
+    const password = document.getElementById("p").value;
+
+    document.getElementById("loginErr").textContent = "";
+    document.getElementById("loginOk").classList.add("hidden");
+
+    isLoggingIn = true;
+
+    try{
+      const res = await fetch("/api/auth/login", {
+        method:"POST",
+        headers: {"Content-Type":"application/json"},
+        credentials: "include",
+        body: JSON.stringify({username, password})
+      });
+
+      const data = await res.json().catch(()=> ({}));
+      if (!res.ok) throw new Error(data?.error || "login_failed");
+
+      token = data.token || null;
+      user = data.user || { username, role: "viewer" };
+
+      if (token) localStorage.setItem("token", token);
+      else localStorage.removeItem("token");
+
+      localStorage.setItem("user", JSON.stringify(user));
+
+      setAuthUI();
+      isAuthed = true;
+
+      showLogin(false);
+      setTimeout(()=>showLogin(false), 0);
+
+      document.getElementById("loginOk").classList.remove("hidden");
+
+      await refresh();
+      startPolling();
+    }catch(e){
+      isAuthed = false;
+      document.getElementById("loginErr").textContent = "Login epäonnistui: " + e.message;
+      showLogin(true);
+    }finally{
+      isLoggingIn = false;
+    }
+  }
+
+  async function logout(){
+    try{
+      await fetch("/api/auth/logout", {method:"POST", credentials:"include"});
+    }catch(_){}
+
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+    token = null;
+    user = null;
+
+    isAuthed = false;
+    stopPolling();
+    setAuthUI();
+    setUsersUIVisibility();
+    showLogin(true);
+  }
+
+  // --------------- Domain helpers ---------------
+  function co2Quality(ppm){
+    if (ppm < 600) return {t:"Erinomainen", c:"var(--good)"};
+    if (ppm < 1000) return {t:"OK", c:"var(--accent)"};
+    if (ppm < 1500) return {t:"Huono", c:"var(--warn)"};
+    return {t:"Erittäin huono", c:"var(--bad)"};
+  }
+
+  function setOutput(elState, elText, isOn){
+    elState.classList.toggle("on", !!isOn);
+    elText.textContent = isOn ? "ON" : "OFF";
+  }
+
+  function renderAlerts(d){
+    const alerts = [];
+    if ((d.co2 ?? 0) >= 1500) alerts.push({level:"bad", title:"CO₂ erittäin korkea", desc:`CO₂ = ${d.co2} ppm`});
+    else if ((d.co2 ?? 0) >= 1200) alerts.push({level:"warn", title:"CO₂ korkea", desc:`CO₂ = ${d.co2} ppm`});
+    if ((d.humidity ?? 0) >= 70) alerts.push({level:"warn", title:"Kosteus korkea", desc:`RH = ${Number(d.humidity).toFixed(1)} %`});
+    else if ((d.humidity ?? 0) <= 25) alerts.push({level:"warn", title:"Kosteus matala", desc:`RH = ${Number(d.humidity).toFixed(1)} %`});
+    if ((d.temperature ?? 0) <= 19.0) alerts.push({level:"warn", title:"Lämpötila matala", desc:`T = ${Number(d.temperature).toFixed(1)} °C`});
+
+    const box = document.getElementById("alerts");
+    box.innerHTML = "";
+    alerts.slice(0,3).forEach(a=>{
+      const div = document.createElement("div");
+      div.className = "alert " + (a.level === "bad" ? "bad" : "");
+      div.innerHTML = `<div class="t">⚠️ ${a.title}</div><div class="d">${a.desc}</div>`;
+      box.appendChild(div);
+    });
+  }
+
+  // --------- Historia filter + averages ---------
+  let histFilter = { mode: "all", day: null, month: null }; // all | day | month
+
+  function avgOf(arr){
+    if (!arr.length) return null;
+    return arr.reduce((a,b)=>a+b,0) / arr.length;
+  }
+
+  function setAvgUI(h){
+    const temps = h.map(x=>Number(x.temperature ?? 0));
+    const hums  = h.map(x=>Number(x.humidity ?? 0));
+    const co2s  = h.map(x=>Number(x.co2 ?? 0));
+
+    const at = avgOf(temps);
+    const ah = avgOf(hums);
+    const ac = avgOf(co2s);
+
+    document.getElementById("avgTemp").textContent = at == null ? "--" : at.toFixed(1);
+    document.getElementById("avgHum").textContent  = ah == null ? "--" : ah.toFixed(1);
+    document.getElementById("avgCO2").textContent  = ac == null ? "--" : Math.round(ac);
+
+    const range =
+      histFilter.mode === "day" ? `Päivä: ${histFilter.day}` :
+      histFilter.mode === "month" ? `Kuukausi: ${histFilter.month}` :
+      "Koko historia (viimeiset pisteet)";
+    document.getElementById("avgRange").textContent = range;
+
+    document.getElementById("histModePill").textContent =
+      histFilter.mode === "day" ? "Päivä" :
+      histFilter.mode === "month" ? "Kuukausi" : "Koko historia";
+  }
+
+  async function loadMonthlyDropdown(){
+    const res = await authFetch("/api/summary/monthly?months=12");
+    if (!res.ok) return;
+    const months = await res.json();
+
+    const sel = document.getElementById("histMonth");
+    if (!sel) return;
+
+    sel.innerHTML = `<option value="">Valitse kuukausi</option>`;
+    months.slice().reverse().forEach(m=>{
+      const opt = document.createElement("option");
+      opt.value = m.month;
+      opt.textContent = m.month;
+      sel.appendChild(opt);
+    });
+  }
+
+  function onPickMonth(){
+    const m = document.getElementById("histMonth").value || null;
+    if (!m) return;
+    document.getElementById("histDay").value = "";
+    histFilter = { mode:"month", month:m, day:null };
+    if (view === "hist") loadHistory();
+  }
+
+  function onPickDay(){
+    const d = document.getElementById("histDay").value || null;
+    if (!d) return;
+    document.getElementById("histMonth").value = "";
+    histFilter = { mode:"day", day:d, month:null };
+    if (view === "hist") loadHistory();
+  }
+
+  function clearHistoryFilter(){
+    histFilter = { mode:"all", day:null, month:null };
+    document.getElementById("histMonth").value = "";
+    document.getElementById("histDay").value = "";
+    if (view === "hist") loadHistory();
+  }
+
+  // --------------- Data loads ---------------
+  function formatTs(ts){
+    if (!ts) return "--";
+    const d = new Date(ts);
+    if (isNaN(d.getTime())) return ts;
+    return new Intl.DateTimeFormat("fi-FI", {
+      day:"2-digit", month:"2-digit", year:"numeric",
+      hour:"2-digit", minute:"2-digit", second:"2-digit"
+    }).format(d);
+  }
+
+  async function loadStatus(){
+    const res = await authFetch("/api/status");
+    if (res.status === 401){
+      if (!isLoggingIn){
+        isAuthed = false;
+        showLogin(true);
+      }
+      return;
+    }
+    if (!res.ok) return;
+
+    isAuthed = true;
+    const d = await res.json();
+
+    document.getElementById("ts").textContent = formatTs(d.timestamp);
+    document.getElementById("temp").textContent = Number(d.temperature ?? 0).toFixed(1);
+    document.getElementById("hum").textContent = Number(d.humidity ?? 0).toFixed(1);
+    document.getElementById("co2").textContent = d.co2 ?? 0;
+
+    const q = co2Quality(d.co2 ?? 0);
+    const qEl = document.getElementById("co2q");
+    qEl.textContent = "Laatu: " + q.t;
+    qEl.style.color = q.c;
+
+    setOutput(document.getElementById("ventState"), document.getElementById("ventText"), d.ventilation);
+    setOutput(document.getElementById("heatState"), document.getElementById("heatText"), d.heating);
+
+    renderAlerts(d);
+
+    const dot = document.getElementById("liveDot");
+    dot.style.transform = "scale(1.2)";
+    setTimeout(()=>dot.style.transform="scale(1)", 150);
+  }
+
+  function ensureLiveChart(labels, co2Vals, tempVals, humVals){
+    const ctx = document.getElementById("liveChart");
+    const datasets = [
+      { label: "CO₂ (ppm)", data: co2Vals, tension: 0.25 },
+      { label: "Lämpötila (°C)", data: tempVals, tension: 0.25 },
+      { label: "Kosteus (%RH)", data: humVals, tension: 0.25 },
+    ];
+
+    if (!liveChart){
+      liveChart = new Chart(ctx, {
+        type: "line",
+        data: { labels, datasets },
+        options: {
+          responsive:true,
+          plugins:{legend:{display:true}},
+          scales:{ y:{ beginAtZero:false } }
+        }
+      });
+    } else {
+      liveChart.data.labels = labels;
+      liveChart.data.datasets[0].data = co2Vals;
+      liveChart.data.datasets[1].data = tempVals;
+      liveChart.data.datasets[2].data = humVals;
+      liveChart.update();
+    }
+    updateLiveChartVisibility();
+  }
+
+  function updateLiveChartVisibility(){
+    if (!liveChart) return;
+
+    let vis = [true,true,true];
+    if (liveMetric === "co2") vis = [true,false,false];
+    if (liveMetric === "temp") vis = [false,true,false];
+    if (liveMetric === "hum") vis = [false,false,true];
+
+    liveChart.setDatasetVisibility(0, vis[0]);
+    liveChart.setDatasetVisibility(1, vis[1]);
+    liveChart.setDatasetVisibility(2, vis[2]);
+    liveChart.update();
+  }
+
+  async function loadLiveTrend(){
+    const res = await authFetch("/api/history?limit=60");
+    if (!res.ok) return;
+
+    const h = await res.json();
+    const labels = h.map(x => (x.timestamp ?? "").split("T")[1]?.slice(0,8) ?? "");
+    const co2Vals = h.map(x => Number(x.co2 ?? 0));
+    const tempVals = h.map(x => Number(x.temperature ?? 0));
+    const humVals  = h.map(x => Number(x.humidity ?? 0));
+
+    document.getElementById("liveInfo").textContent = `viimeiset ${h.length} pistettä`;
+    ensureLiveChart(labels, co2Vals, tempVals, humVals);
+  }
+
+  function ensureHistChart(labels, co2Vals, tempVals, humVals){
+    const ctx = document.getElementById("histChart");
+    const datasets = [
+      { label: "CO₂ (ppm)", data: co2Vals, tension: 0.25 },
+      { label: "Lämpötila (°C)", data: tempVals, tension: 0.25 },
+      { label: "Kosteus (%RH)", data: humVals, tension: 0.25 },
+    ];
+
+    if (!histChartObj){
+      histChartObj = new Chart(ctx, {
+        type: "line",
+        data: { labels, datasets },
+        options: {
+          responsive:true,
+          plugins:{legend:{display:true}},
+          scales:{ y:{ beginAtZero:false } }
+        }
+      });
+    } else {
+      histChartObj.data.labels = labels;
+      histChartObj.data.datasets[0].data = co2Vals;
+      histChartObj.data.datasets[1].data = tempVals;
+      histChartObj.data.datasets[2].data = humVals;
+      histChartObj.update();
+    }
+    updateHistChartVisibility();
+  }
+
+  function updateHistChartVisibility(){
+    if (!histChartObj) return;
+
+    let vis = [true,true,true];
+    if (metric === "co2") vis = [true,false,false];
+    if (metric === "temp") vis = [false,true,false];
+    if (metric === "hum") vis = [false,false,true];
+
+    histChartObj.setDatasetVisibility(0, vis[0]);
+    histChartObj.setDatasetVisibility(1, vis[1]);
+    histChartObj.setDatasetVisibility(2, vis[2]);
+    histChartObj.update();
+  }
+
+  async function loadHistory(){
+    let url = "/api/history";
+    if (histFilter.mode === "day" && histFilter.day){
+      url = `/api/history_filtered?day=${encodeURIComponent(histFilter.day)}&limit=2000`;
+    } else if (histFilter.mode === "month" && histFilter.month){
+      url = `/api/history_filtered?month=${encodeURIComponent(histFilter.month)}&limit=5000`;
+    } else {
+      url = "/api/history";
+    }
+
+    const res = await authFetch(url);
+    if (res.status === 401){
+      if (!isLoggingIn){
+        isAuthed = false;
+        showLogin(true);
+      }
+      return;
+    }
+    if (!res.ok) return;
+
+    isAuthed = true;
+    const h = await res.json();
+
+    const labels = h.map(x => (x.timestamp ?? "").split("T")[1]?.slice(0,8) ?? "");
+    const co2Vals = h.map(x => Number(x.co2 ?? 0));
+    const tempVals = h.map(x => Number(x.temperature ?? 0));
+    const humVals  = h.map(x => Number(x.humidity ?? 0));
+
+    document.getElementById("histInfo").textContent =
+      histFilter.mode === "day" ? `päivän pisteet: ${h.length}` :
+      histFilter.mode === "month" ? `kuukauden pisteet: ${h.length}` :
+      `viimeiset ${h.length} pistettä`;
+
+    ensureHistChart(labels, co2Vals, tempVals, humVals);
+    setAvgUI(h);
+  }
+
+  async function triggerSim(){
+    const res = await authFetch("/api/simulate");
+    if (res.status === 403){
+      alert("Simulointi vaatii operator/admin roolin.");
+      return;
+    }
+    if (res.status === 401){
+      if (!isLoggingIn){
+        isAuthed = false;
+        showLogin(true);
+      }
+      return;
+    }
+    await refresh();
+  }
+
+  async function refresh(){
+    await loadStatus();
+    await loadLiveTrend();
+    // Historiaa ei tarvitse ladata 3s välein, se latautuu kun vaihdetaan tabiin tai filtteri muuttuu
+  }
+
+  // --------------- UX bindings ---------------
+  function setupEnterLogin(){
+    const u = document.getElementById("u");
+    const p = document.getElementById("p");
+    const handler = (e)=>{
+      if (e.key === "Enter"){
+        e.preventDefault();
+        doLogin();
+      }
+    };
+    u.addEventListener("keydown", handler);
+    p.addEventListener("keydown", handler);
+  }
+
+  function setupEye(){
+    const p = document.getElementById("p");
+    const eye = document.getElementById("eyeBtn");
+    eye.addEventListener("click", ()=>{
+      const nowType = p.getAttribute("type");
+      p.setAttribute("type", nowType === "password" ? "text" : "password");
+      p.focus();
+    });
+  }
+
+  // --------------- Init ---------------
+  setupEnterLogin();
+  setupEye();
+  setAuthUI();
+  setView("live");
+  setMetric("all");
+  setLiveMetric("all");
+
+  (async function init(){
+    showLogin(true);
+
+    await refresh();
+    await loadMonthlyDropdown();
+
+    if (isAuthed){
+      showLogin(false);
+      startPolling();
+      setUsersUIVisibility();
+      if (isAdmin()) loadUsers();
+    } else {
+      showLogin(true);
+      setUsersUIVisibility();
+    }
+  })();
+</script>
+</body>
+</html>
